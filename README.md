@@ -1,59 +1,56 @@
-# data-engineering-portfolio
+# Portafolio de ingeniería de datos
 
-Repositorio ejemplo listo para ejecutar localmente. Contiene un proyecto DBT (SQLite), dos DAGs de Airflow, datos dummy y ejemplos de optimización SQL.
+Ejemplo local con datos ficticios. A partir de tres CSV (clientes, pedidos y
+vacantes), construye modelos consultables en SQLite y comprueba su calidad.
 
-**Stack:** DBT Core, Apache Airflow, SQLite, Python 3.11+
+**Qué hace cada herramienta:** SQLite guarda los datos. dbt ejecuta las
+transformaciones SQL y los controles. Airflow puede programar el flujo; no
+hace falta para probar los modelos localmente.
 
-## Estructura del proyecto
+## Demo local
 
-Los modelos, DAGs y ejemplos SQL principales se pueden revisar directamente en esta estructura:
-
-```text
-data-engineering-portfolio/
-├── airflow/
-│   ├── README.md
-│   └── dags/
-│       ├── etl_dag.py
-│       └── data_quality_dag.py
-├── dbt_project/
-│   ├── README.md
-│   ├── dbt_project.yml
-│   ├── models/
-│   │   ├── staging/
-│   │   │   ├── stg_customers.sql
-│   │   │   ├── stg_orders.sql
-│   │   │   └── stg_jobs.sql
-│   │   └── marts/
-│   │       ├── dim_customers.sql
-│   │       ├── fct_orders.sql
-│   │       ├── jobs_summary.sql
-│   │       └── schema.yml
-│   └── seeds/
-│       ├── customers.csv
-│       ├── orders.csv
-│       └── jobs.csv
-└── sql_optimization/
-    ├── README.md
-    ├── opt_before.sql
-    └── opt_after.sql
-```
-
-## Requisitos mínimos
-
-- Python 3.10+
-- SQLite
-- git
-
-## Inicio rápido
-
-Desde la raíz del repositorio:
+Con Python 3.11 o 3.12 y desde la raíz del repositorio:
 
 ```bash
-cd data-engineering-portfolio
 bash scripts/setup_env.sh
-# crea la BBDD SQLite y carga datos
 bash scripts/run_dbt.sh
-# iniciar Airflow (ver README en airflow/)
+.venv/bin/python -m unittest discover -s tests -v
 ```
 
-Consulta instrucciones más detalladas en `dbt_project/README.md`, `airflow/README.md` y `sql_optimization/README.md`.
+El primer comando prepara el entorno de dbt y carga las vacantes de ejemplo.
+El segundo carga los CSV, ejecuta los modelos y sus controles, y genera el
+catálogo de dbt. La base queda en `data/db.sqlite`. Por ejemplo, para consultar
+los cuatro pedidos de muestra:
+
+```bash
+python3 - <<'PY'
+import sqlite3
+
+with sqlite3.connect("file:data/db.sqlite?mode=ro", uri=True) as db:
+    for row in db.execute(
+        "SELECT order_id, customer_id, amount, status FROM fct_orders ORDER BY order_id"
+    ):
+        print(row)
+PY
+```
+
+## De CSV a modelos
+
+| Etapa | Ejemplo |
+| --- | --- |
+| Carga | `customers.csv`, `orders.csv` y `jobs.csv` se cargan como tablas de partida. |
+| Limpieza | Los modelos `stg_*` ajustan tipos, fechas y textos. Por ejemplo, `COMPLETED` se convierte en `completed`. |
+| Salida | `dim_customers` describe a los clientes, `fct_orders` conserva una fila por pedido y `jobs_summary` agrupa vacantes y salarios de muestra por empresa. |
+| Calidad | dbt comprueba identificadores únicos, valores obligatorios y que el cliente de cada pedido exista. |
+
+### Qué pasa cuando un pedido viene mal
+
+Si un CSV incluye un pedido para el cliente 999 y ese cliente no existe,
+el pedido sigue visible para poder investigarlo, pero dbt falla con el
+control de relación pedido-cliente. Antes, una unión interna descartaba ese
+pedido y el control no llegaba a verlo. Las pruebas reproducen ambos casos
+(datos válidos y cliente inexistente) en bases temporales, sin cambiar los CSV
+del repositorio.
+
+[Configuración de Airflow](airflow/README.md) · [Proyecto dbt](dbt_project/README.md) ·
+[Ejemplos SQL](sql_optimization/README.md)
