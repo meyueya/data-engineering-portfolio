@@ -1,9 +1,8 @@
+-- Keep one row per order. The dbt relationship test reports missing customers.
 select
-  orders.order_id,
-  orders.customer_id,
-  orders.order_date,
-  orders.amount,
-  orders.status
-from {{ ref('stg_orders') }} as orders
-inner join {{ ref('dim_customers') }} as customers
-  on orders.customer_id = customers.customer_id
+  order_id,
+  customer_id,
+  order_date,
+  amount,
+  status
+from {{ ref('stg_orders') }}
